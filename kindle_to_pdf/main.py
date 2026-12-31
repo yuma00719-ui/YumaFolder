@@ -2,6 +2,7 @@
 import argparse
 import re
 import sys
+import time
 from pathlib import Path
 
 from capture import capture_book
@@ -64,6 +65,20 @@ def find_kindle(winapi, keyword=None):
     return matches[0][0]
 
 
+def bring_to_front(winapi, hwnd, timeout=30):
+    """Kindle が最前面になるまで待つ。自動で切り替わらなければ手動クリックを促す。"""
+    winapi.focus(hwnd)
+    time.sleep(1)
+    if not winapi.is_foreground(hwnd):
+        print(f"{timeout}秒以内に Kindle のウィンドウをクリックしてください...")
+        deadline = time.monotonic() + timeout
+        while not winapi.is_foreground(hwnd):
+            if time.monotonic() > deadline:
+                raise Stopped("Kindle が最前面にならないため中止しました。")
+            time.sleep(0.2)
+        time.sleep(1)
+
+
 def run_capture(args, folder):
     import mss
     from PIL import Image
@@ -73,7 +88,7 @@ def run_capture(args, folder):
     hwnd = find_kindle(winapi, args.window)
 
     input("Kindleで最初のページを開き、Enterを押してください (中止は Esc キー長押し) ...")
-    winapi.focus(hwnd)
+    bring_to_front(winapi, hwnd)
 
     def check():
         if winapi.key_pressed(winapi.VK_ESCAPE):
